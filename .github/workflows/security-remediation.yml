@@ -1,0 +1,95 @@
+name: Security Remediation
+
+on:
+  workflow_dispatch:
+    inputs:
+      # General
+      base_branch:
+        description: Branch
+        required: false
+        default: ''
+        type: string
+      ecosystem:
+        description: Ecosystem
+        required: false
+        default: All
+        type: choice
+        options:
+          - All
+          - python
+          - npm/yarn/pnpm
+      artifact_output:
+        description: Export remediation artifacts
+        required: false
+        default: false
+        type: boolean
+      dry_run:
+        description: Analyze only; do not create issues
+        required: false
+        default: true
+        type: boolean
+
+      # LLM Integration
+      llm_enabled:
+        description: LLM Enabled (Ollama)
+        required: false
+        default: false
+        type: boolean
+      llm_grouping_enabled:
+        description: 'LLM: Grouping'
+        required: false
+        default: true
+        type: boolean
+      llm_verification_advice_enabled:
+        description: 'LLM: Verification'
+        required: false
+        default: true
+        type: boolean
+
+      # Runtime versions (optional)
+      python_version:
+        description: Project Python version (for example 3.10)
+        required: false
+        default: ''
+        type: string
+      node_version:
+        description: Project Node.js version (for example 20)
+        required: false
+        default: ''
+        type: string
+      dotnet_version:
+        description: Project .NET SDK version (for example 8.0.404)
+        required: false
+        default: ''
+        type: string
+
+jobs:
+  reject-other-branches:
+    if: ${{ github.ref != 'refs/heads/chore/security-remediation' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report unsupported branch
+        run: |
+          echo "::error::Security Remediation is permitted to run only from chore/security-remediation. Selected ref: $GITHUB_REF"
+          exit 1
+
+  invoke-security-remediation:
+    if: ${{ github.ref == 'refs/heads/chore/security-remediation' }}
+    uses: sumathi-thirumani/bc-scaffold/.github/workflows/security-vulnerability-remediation.yml@feature/ollama-integration
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      security-events: write
+      vulnerability-alerts: read
+    with:
+      base_branch: ${{ inputs.base_branch }}
+      ecosystem: ${{ inputs.ecosystem }}
+      artifact_output: ${{ inputs.artifact_output }}
+      dry_run: ${{ inputs.dry_run }}
+      llm_enabled: ${{ inputs.llm_enabled }}
+      llm_grouping_enabled: ${{ inputs.llm_enabled && inputs.llm_grouping_enabled }}
+      llm_verification_advice_enabled: ${{ inputs.llm_enabled && inputs.llm_verification_advice_enabled }}
+      python_version: ${{ inputs.python_version }}
+      node_version: ${{ inputs.node_version }}
+      dotnet_version: ${{ inputs.dotnet_version }}
